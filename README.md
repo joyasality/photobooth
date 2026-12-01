@@ -169,5 +169,23 @@ git push -u origin main
 
 ---
 
+## 🤝 Kontribusi & Kontributor (Contributors)
+
+Kontribusi dari komunitas sangat kami hargai! Untuk panduan lengkap cara berkontribusi, membuat branch, dan mengirimkan Pull Request, silakan baca [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Menampilkan Avatar Kontributor Secara Otomatis
+Setelah project di-push ke GitHub, daftar kontributor yang berkontribusi akan muncul otomatis melalui link berikut (ganti `USERNAME` dengan username GitHub Anda):
+
+```markdown
+<a href="https://github.com/USERNAME/photobooth-kiosk/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=USERNAME/photobooth-kiosk" alt="Daftar Kontributor" />
+</a>
+```
+
+Daftar kontributor lengkap juga dapat diakses langsung di:  
+🔗 `https://github.com/USERNAME/photobooth-kiosk/graphs/contributors`
+
+---
+
 ## 📄 Lisensi
 Project ini didistribusikan di bawah lisensi [MIT](LICENSE). Bebas digunakan dan dikembangkan untuk keperluan personal maupun komersial.

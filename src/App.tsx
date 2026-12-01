@@ -20,7 +20,9 @@ const DEFAULT_CONFIG: PhotoboothConfig = {
   currency: 'Rp',
   countdownSeconds: 5,
   autoResetSeconds: 60,
-  requirePayment: false, // Default false for smooth initial testing, toggleable in Admin
+  requirePayment: true,
+  activationMode: 'barcode',
+  vouchers: [],
   adminPin: '1234',
   soundEnabled: true,
   voiceGuide: true,
@@ -56,14 +58,23 @@ export const App: React.FC = () => {
   };
 
   const handleStart = () => {
-    if (config.requirePayment) {
+    const mode = config.activationMode || (config.requirePayment ? 'qris' : 'free');
+    if (mode !== 'free') {
       setCurrentStep('payment');
     } else {
       setCurrentStep('layout');
     }
   };
 
-  const handlePaymentSuccess = () => {
+  const handlePaymentSuccess = (usedVoucherCode?: string) => {
+    if (usedVoucherCode && config.vouchers) {
+      const updatedVouchers = config.vouchers.map(v =>
+        v.code.toUpperCase() === usedVoucherCode.toUpperCase()
+          ? { ...v, used: true, usedAt: new Date().toISOString() }
+          : v
+      );
+      saveConfig({ ...config, vouchers: updatedVouchers });
+    }
     setCurrentStep('layout');
   };
 

@@ -69,6 +69,13 @@ export interface FrameTheme {
   badge?: string;
 }
 
+export interface VoucherTicket {
+  code: string;
+  createdAt: string;
+  used: boolean;
+  usedAt?: string;
+}
+
 export interface PhotoboothConfig {
   eventName: string;
   subTitle: string;
@@ -79,11 +86,14 @@ export interface PhotoboothConfig {
   countdownSeconds: number;
   autoResetSeconds: number;
   requirePayment: boolean;
+  activationMode?: 'free' | 'barcode' | 'qris';
+  vouchers?: VoucherTicket[];
   adminPin: string;
   soundEnabled: boolean;
   voiceGuide: boolean; // Voice countdown cue (Web Speech API)
   twinStripPrint: boolean; // Print 2 strips side-by-side on 4x6 paper
   customLogoUrl?: string; // Optional custom PNG logo
+  customQrisUrl?: string; // Optional custom Merchant QRIS image
   totalSessionsToday: number;
   totalPrintsToday: number;
   paperRollCapacity: number; // e.g. 400 or 700 sheets per roll

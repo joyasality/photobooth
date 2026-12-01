@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { X, Lock, CheckCircle2, DollarSign, Sliders, Calendar, Clock, RotateCcw } from 'lucide-react';
-import { PhotoboothConfig } from '../types';
+import React, { useState, useEffect } from 'react';
+import { X, Lock, CheckCircle2, DollarSign, Sliders, RotateCcw, Ticket, Plus, Trash2 } from 'lucide-react';
+import QRCode from 'qrcode';
+import { PhotoboothConfig, VoucherTicket } from '../types';
 import { sound } from '../utils/sound';
 
 interface AdminModalProps {
@@ -20,6 +21,47 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [form, setForm] = useState<PhotoboothConfig>({ ...config });
+  const [ticketQrs, setTicketQrs] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setForm({ ...config });
+  }, [config, isOpen]);
+
+  useEffect(() => {
+    const vouchers = form.vouchers || [];
+    vouchers.forEach(v => {
+      if (!ticketQrs[v.code]) {
+        QRCode.toDataURL(v.code, { width: 140, margin: 1 })
+          .then(url => setTicketQrs(prev => ({ ...prev, [v.code]: url })))
+          .catch(() => {});
+      }
+    });
+  }, [form.vouchers, ticketQrs]);
+
+  const handleGenerateTicket = (count: number = 1) => {
+    sound.playClick();
+    const newTickets: VoucherTicket[] = [];
+    for (let i = 0; i < count; i++) {
+      const randomNum = Math.floor(1000 + Math.random() * 9000);
+      newTickets.push({
+        code: `SB-${randomNum}`,
+        createdAt: new Date().toISOString(),
+        used: false
+      });
+    }
+    setForm(prev => ({
+      ...prev,
+      vouchers: [...newTickets, ...(prev.vouchers || [])]
+    }));
+  };
+
+  const handleClearUsedTickets = () => {
+    sound.playClick();
+    setForm(prev => ({
+      ...prev,
+      vouchers: (prev.vouchers || []).filter(v => !v.used)
+    }));
+  };
 
   if (!isOpen) return null;
 
@@ -203,44 +245,168 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 </div>
               </div>
 
-              {/* Payment Mode */}
-              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-emerald-400" />
-                    <span className="font-semibold text-xs text-neutral-200">Mode Bayar Mandiri (QRIS)</span>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.requirePayment}
-                      onChange={(e) => setForm({ ...form, requirePayment: e.target.checked })}
-                      className="sr-only peer"
-                    />
-                    <div className="w-8 h-4.5 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-white"></div>
-                  </label>
+              {/* Activation & Payment Mode */}
+              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Ticket className="w-4 h-4 text-emerald-400" />
+                  <span className="font-semibold text-xs text-neutral-200">Mode Aktivasi Layanan</span>
                 </div>
 
-                {form.requirePayment && (
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
-                    <div>
-                      <label className="block text-[11px] text-neutral-400 mb-1">Harga Sesi (Rp)</label>
-                      <input
-                        type="number"
-                        step={5000}
-                        value={form.price}
-                        onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-                        className="w-full py-1.5 px-3 rounded-lg bg-black border border-white/10 text-xs text-white"
-                      />
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'barcode', label: 'Scan Barcode' },
+                    { id: 'qris', label: 'QRIS' },
+                    { id: 'free', label: 'Gratis / Event' }
+                  ].map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        setForm({
+                          ...form,
+                          activationMode: m.id as 'barcode' | 'qris' | 'free',
+                          requirePayment: m.id !== 'free'
+                        });
+                      }}
+                      className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition ${
+                        (form.activationMode || 'barcode') === m.id
+                          ? 'bg-white text-neutral-950 border-white'
+                          : 'bg-black/60 text-neutral-400 border-white/10 hover:text-white'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Barcode Ticket Generator */}
+                {(form.activationMode || 'barcode') === 'barcode' && (
+                  <div className="space-y-2.5 pt-2 border-t border-white/10">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-neutral-300">
+                        Generator Tiket Barcode ({(form.vouchers || []).filter(v => !v.used).length} Aktif)
+                      </span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleGenerateTicket(1)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold flex items-center gap-1 border border-emerald-500/30"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>+1 Tiket</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleGenerateTicket(5)}
+                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold"
+                        >
+                          +5 Tiket
+                        </button>
+                        {(form.vouchers || []).some(v => v.used) && (
+                          <button
+                            type="button"
+                            onClick={handleClearUsedTickets}
+                            title="Hapus tiket terpakai"
+                            className="p-1 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
+
+                    {(form.vouchers || []).length > 0 && (
+                      <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                        {(form.vouchers || []).map(v => (
+                          <div
+                            key={v.code}
+                            className={`flex items-center justify-between p-2 rounded-lg border ${
+                              v.used
+                                ? 'bg-black/30 border-white/5 opacity-50'
+                                : 'bg-black/70 border-white/15'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              {ticketQrs[v.code] && (
+                                <img src={ticketQrs[v.code]} alt={v.code} className="w-10 h-10 rounded bg-white p-0.5" />
+                              )}
+                              <div>
+                                <p className="text-xs font-mono font-bold text-white">{v.code}</p>
+                                <p className="text-[10px] text-neutral-400">
+                                  {v.used ? 'Sudah dipakai' : 'Siap scan (1x pakai)'}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${
+                                v.used ? 'bg-neutral-800 text-neutral-400' : 'bg-emerald-500/20 text-emerald-300'
+                              }`}
+                            >
+                              {v.used ? 'TERPAKAI' : 'AKTIF'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {form.activationMode === 'qris' && (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] text-neutral-400 mb-1">Harga Sesi (Rp)</label>
+                        <input
+                          type="number"
+                          step={5000}
+                          value={form.price}
+                          onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+                          className="w-full py-1.5 px-3 rounded-lg bg-black border border-white/10 text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-neutral-400 mb-1">Mata Uang</label>
+                        <input
+                          type="text"
+                          value={form.currency}
+                          onChange={(e) => setForm({ ...form, currency: e.target.value })}
+                          className="w-full py-1.5 px-3 rounded-lg bg-black border border-white/10 text-xs text-white"
+                        />
+                      </div>
+                    </div>
+
                     <div>
-                      <label className="block text-[11px] text-neutral-400 mb-1">Mata Uang</label>
+                      <label className="block text-[11px] text-neutral-400 mb-1">
+                        QRIS Asli Toko (Upload Gambar Barcode BCA/GoPay/Dana/OVO):
+                      </label>
                       <input
-                        type="text"
-                        value={form.currency}
-                        onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                        className="w-full py-1.5 px-3 rounded-lg bg-black border border-white/10 text-xs text-white"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              setForm({ ...form, customQrisUrl: reader.result as string });
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        className="w-full text-xs text-neutral-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:bg-white/10 file:text-white hover:file:bg-white/20"
                       />
+                      {form.customQrisUrl && (
+                        <div className="mt-1 flex items-center justify-between text-[10px] text-emerald-400">
+                          <span>✓ Gambar QRIS Merchant asli aktif</span>
+                          <button
+                            type="button"
+                            onClick={() => setForm({ ...form, customQrisUrl: undefined })}
+                            className="text-rose-400 underline hover:text-rose-300"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
